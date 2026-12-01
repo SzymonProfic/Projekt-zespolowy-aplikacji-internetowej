@@ -56,6 +56,30 @@ Wszystkie ogłoszenia mają lokalizację i datę, bo obecny schemat wymaga tych 
 Zestaw nie sprawdza braku lokalizacji lub daty. Daty są stałe, a współrzędne
 wskazują miejsca publiczne w kilku miastach. Nie ma danych osobowych w opisach.
 
+## Zestaw 45 zgłoszeń dla czterech kont
+
+[fixtures-demo-45.json](fixtures-demo-45.json) zawiera 18 zgłoszeń o zgubieniu
+i 27 o znalezieniu, w tym 14 oczekiwanych dopasowań. Obejmuje wszystkie 12 kategorii,
+podobne przedmioty o różnych cechach, parafrazy, literówki, różnice dat i miejsca
+oraz przypadki bez odpowiednika. Jedno zgłoszenie jest zakończone.
+
+Zestaw korzysta z lokalnych kont `demo`, `test`, `demo-ola` i `demo-kuba`.
+Skrypt wymaga, aby wszystkie cztery miały profile w aplikacji. Polecenie `seed`
+tworzy kopię bazy i zastępuje wszystkie zgłoszenia.
+
+```sh
+python3 scripts/dev-matching/manage.py validate --fixture scripts/dev-matching/fixtures-demo-45.json
+python3 scripts/dev-matching/manage.py seed --apply --fixture scripts/dev-matching/fixtures-demo-45.json
+```
+
+Po ukończeniu 44 zadań analizy można porównać wyniki z oczekiwanymi parami.
+W raporcie wiersz „Widok Dopasowania” liczy oceny widoczne w aplikacji,
+czyli wynik po zaokrągleniu wyższy od 0,80.
+
+```sh
+python3 scripts/dev-matching/manage.py evaluate --split validation --fixture scripts/dev-matching/fixtures-demo-45.json
+```
+
 ## Dopisanie danych bez czyszczenia bazy
 
 Uruchamiaj z katalogu głównego projektu przy działającym Docker Compose,
