@@ -1,9 +1,16 @@
-import type { Category, CreateReportRequest, ReportDetails, ReportLocationPoint, UpdateReportRequest } from '../types/report';
+import type { Category, CreateReportRequest, PageResponse, ReportDetails, ReportLocationPoint, ReportMatch, UpdateReportRequest } from '../types/report';
 import { apiRequest } from './apiClient';
 import { authenticatedRequest } from './authenticatedApi';
 
+export const reportMatchScoreThreshold = 0.8;
+
 export function getReportById(id: string, signal?: AbortSignal) {
   return authenticatedRequest<ReportDetails>(`/api/reports/${encodeURIComponent(id)}`, { auth: 'optional', signal });
+}
+
+export function getReportMatches(id: string, page: number, signal?: AbortSignal) {
+  const params = new URLSearchParams({ page: String(page), size: '10', scoreAbove: String(reportMatchScoreThreshold) });
+  return authenticatedRequest<PageResponse<ReportMatch>>(`/api/reports/${encodeURIComponent(id)}/matches?${params}`, { signal });
 }
 
 export function createReport(report: CreateReportRequest, signal?: AbortSignal) {
@@ -39,13 +46,9 @@ export interface ReportFilters {
   radiusKm: number;
 }
 
-interface ReportPage {
-  content: ReportDetails[];
-  page: number;
-  size: number;
-  totalElements: number;
-  totalPages: number;
-}
+export const defaultReportFilters: ReportFilters = {
+  type: '', status: 'ACTIVE', categoryCode: '', centerLabel: '', center: null, radiusKm: 5,
+};
 
 export function getCategories(signal?: AbortSignal) {
   return apiRequest<Category[]>('/api/categories', { signal });
@@ -66,9 +69,9 @@ function reportSearchParams(filters: ReportFilters, page: number) {
 }
 
 export function getReports(filters: ReportFilters, page: number, signal?: AbortSignal) {
-  return apiRequest<ReportPage>(`/api/reports?${reportSearchParams(filters, page)}`, { signal });
+  return apiRequest<PageResponse<ReportDetails>>(`/api/reports?${reportSearchParams(filters, page)}`, { signal });
 }
 
 export function getMyReports(filters: ReportFilters, page: number, signal?: AbortSignal) {
-  return authenticatedRequest<ReportPage>(`/api/reports/mine?${reportSearchParams(filters, page)}`, { signal });
+  return authenticatedRequest<PageResponse<ReportDetails>>(`/api/reports/mine?${reportSearchParams(filters, page)}`, { signal });
 }

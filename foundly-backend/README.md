@@ -611,6 +611,9 @@ wskazanego ogłoszenia. Działa po stronie LOST i FOUND; pole `report` opisuje
 drugie ogłoszenie z pary. Parametry: `page >= 0`, `size` od 1 do 100, domyślnie
 0 i 20. Odpowiedź ma pola `content`, `page`, `size`, `totalElements`, `totalPages`.
 Wyniki są sortowane malejąco po zapisanym `finalScore`, a remisy po UUID pary.
+Opcjonalny parametr `scoreAbove` (od 0 do 1) zwraca tylko dopasowania, których
+`finalScore` zaokrąglony do dwóch miejsc dziesiętnych jest wyższy od podanej
+wartości. Liczba wyników i stron uwzględnia ten filtr.
 
 Każdy element zawiera `id` pary, `status`, `finalScore`, `scores` (semantyka,
 lokalizacja, data, kategoria, pokrycie dostępnych danych), `approximateDistanceMeters`,

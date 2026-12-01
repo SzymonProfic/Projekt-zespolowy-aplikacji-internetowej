@@ -35,6 +35,35 @@ export interface ReportDetails extends Report {
   locationPoint?: ReportLocationPoint | null;
 }
 
+export interface PageResponse<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface ReportMatch {
+  id: string;
+  status: 'PROPOSED' | 'CONFIRMED';
+  finalScore: number;
+  scores: {
+    semantic: number;
+    location: number | null;
+    date: number | null;
+    category: number | null;
+    evidenceCoverage: number;
+  };
+  approximateDistanceMeters: number | null;
+  daysAfterLoss: number | null;
+  createdAt: string;
+  updatedAt: string;
+  report: Pick<Report, 'id' | 'title' | 'type' | 'category' | 'location' | 'date'> & {
+    categoryCode: string;
+    color: string | null;
+  };
+}
+
 export interface ReportContent {
   title: string;
   categoryCode: string;

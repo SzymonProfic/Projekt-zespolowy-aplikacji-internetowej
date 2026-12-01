@@ -18,6 +18,7 @@ import pl.szymonprofic.foundlybackend.dto.ReportMatchResponse;
 import pl.szymonprofic.foundlybackend.repositories.ReportMatchRepository.EmbeddingState;
 import pl.szymonprofic.foundlybackend.services.MatchingRankingService.RankedMatch;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
@@ -35,7 +36,7 @@ public class ReportMatchService {
     private final EmbeddingTextBuilder textBuilder;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PageResponse<ReportMatchResponse> list(UUID reportId, Jwt jwt, int page, int size) {
+    public PageResponse<ReportMatchResponse> list(UUID reportId, Jwt jwt, int page, int size, BigDecimal scoreAbove) {
         if (page < 0 || size < 1 || size > 100)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Nieprawidłowa paginacja");
         var report = reports.findById(reportId)
@@ -44,7 +45,7 @@ public class ReportMatchService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Zgłoszenie należy do innego użytkownika");
         var prepared = textBuilder.build(report.getType(), report.getTitle(), report.getDescription(), report.getColor());
         return matchReads.findCurrent(reportId, prepared.inputHash(), prepared.preprocessingVersion(),
-                policy.version(), policy.minSemanticScore(), page, size);
+                policy.version(), policy.minSemanticScore(), page, size, scoreAbove);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

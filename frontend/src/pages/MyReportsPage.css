@@ -1,0 +1,24 @@
+.account-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 16px;
+  border-bottom: 1px solid #e5e9e0;
+}
+
+.account-tabs a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 8px 6px;
+  border-bottom: 3px solid transparent;
+  color: #52664c;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.account-tabs a:hover { color: #176f60; background: #edf5ee; }
+.account-tabs a[aria-current="page"] { border-bottom-color: #176f60; color: #176f60; }
+.account-tabs + .foundly-heading { margin-top: 28px; }

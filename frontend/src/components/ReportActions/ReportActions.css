@@ -9,6 +9,8 @@
 
 .report-actions p { margin: 0 0 12px; }
 .report-actions__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.report-actions__matches { background: #edf5ee; font-weight: 650; }
+.report-actions__matches:hover { background: #e2efe5; }
 .report-actions__confirm { background: #176f60; color: #fff; border-color: #176f60; }
 .report-actions__confirm:hover { background: #105c50; }
 .report-actions button:disabled { opacity: .6; cursor: default; }

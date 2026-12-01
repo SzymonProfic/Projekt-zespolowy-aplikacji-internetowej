@@ -921,6 +921,38 @@ class ReportApiTests {
     }
 
     @Test
+    void matchesEndpointFiltersByDisplayedScoreBeforeCountingAndPaginating() throws Exception {
+        when(embeddingClient.generate(anyString())).thenReturn(testEmbeddingResult());
+        JsonNode lost = createAndProcess("alice", "lost", 19.937, "2026-01-01");
+        UUID lostId = UUID.fromString(lost.path("id").asText());
+        var storedScores = List.of(0.91, 0.805, 0.804, 0.80, 0.79);
+        var foundIds = new ArrayList<UUID>();
+        for (double score : storedScores) {
+            JsonNode found = createAndProcess("bob", "found", 19.937, "2026-01-02");
+            UUID foundId = UUID.fromString(found.path("id").asText());
+            foundIds.add(foundId);
+            jdbc.update("UPDATE report_match SET final_score = ? WHERE lost_report_id = ? AND found_report_id = ?",
+                    score, lostId, foundId);
+        }
+
+        String path = "/api/reports/" + lostId + "/matches";
+        for (int page = 0; page < 2; page++) {
+            var response = request(get(path).param("scoreAbove", "0.80").param("size", "1")
+                    .param("page", Integer.toString(page)), "alice", 200);
+            assertThat(response.path("totalElements").asLong()).isEqualTo(2);
+            assertThat(response.path("totalPages").asLong()).isEqualTo(2);
+            assertThat(response.path("content").size()).isEqualTo(1);
+            var match = response.path("content").get(0);
+            assertThat(match.path("report").path("id").asText()).isEqualTo(foundIds.get(page).toString());
+            assertThat(match.path("finalScore").asDouble()).isEqualTo(page == 0 ? 0.91 : 0.81);
+        }
+        var beyond = request(get(path).param("scoreAbove", "0.80").param("size", "1").param("page", "2"), "alice", 200);
+        assertThat(beyond.path("content").size()).isZero();
+        assertThat(beyond.path("totalElements").asLong()).isEqualTo(2);
+        assertThat(request(get(path), "alice", 200).path("totalElements").asLong()).isEqualTo(storedScores.size());
+    }
+
+    @Test
     void matchesEndpointHidesStaleFingerprintsBeforeWorkerExpiresThePair() throws Exception {
         when(embeddingClient.generate(anyString())).thenReturn(testEmbeddingResult());
         for (String field : List.of("input_hash", "model_revision", "model_id", "preprocessing_version", "updated_at")) {
@@ -973,6 +1005,8 @@ class ReportApiTests {
         request(get(path).param("page", "-1"), "alice", 400);
         request(get(path).param("size", "0"), "alice", 400);
         request(get(path).param("size", "101"), "alice", 400);
+        request(get(path).param("scoreAbove", "-0.01"), "alice", 400);
+        request(get(path).param("scoreAbove", "1.01"), "alice", 400);
         request(get("/api/reports/not-a-uuid/matches"), "alice", 400);
     }
 

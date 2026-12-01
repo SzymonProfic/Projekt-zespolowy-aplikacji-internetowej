@@ -14,6 +14,7 @@ import pl.szymonprofic.foundlybackend.dto.*;
 import pl.szymonprofic.foundlybackend.services.ReportService;
 import pl.szymonprofic.foundlybackend.services.CurrentUserService;
 import pl.szymonprofic.foundlybackend.services.ReportMatchService;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.util.UUID;
 
@@ -51,8 +52,9 @@ public class ReportController {
     public PageResponse<ReportMatchResponse> matches(@PathVariable UUID id,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
+            @RequestParam(required = false) @DecimalMin("0") @DecimalMax("1") BigDecimal scoreAbove,
             @AuthenticationPrincipal Jwt jwt) {
-        return matches.list(id, jwt, page, size);
+        return matches.list(id, jwt, page, size, scoreAbove);
     }
 
     @PostMapping

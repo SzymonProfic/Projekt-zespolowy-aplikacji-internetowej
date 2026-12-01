@@ -1,5 +1,7 @@
 import { ApiError } from '../../services/apiClient';
 import { useEffect, useId, useRef, useState } from 'react';
+import { ScanSearch } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { login } from '../../services/auth';
 import { deleteReport, resolveReport } from '../../services/reports';
 import type { ReportDetails } from '../../types/report';
@@ -75,8 +77,16 @@ export function ReportActions({ report, onResolved, onDeleted, onRefresh }: Prop
         </>
       ) : (
         <div className="report-actions__buttons">
-          {report.status === 'ACTIVE' && <button className="report-card__select" type="button" onClick={() => setAction('resolve')}
-            aria-label={`Zakończ zgłoszenie: ${report.title}`}>Zakończ zgłoszenie</button>}
+          {report.status === 'ACTIVE' && (
+            <>
+              <Link className="report-card__select report-actions__matches" to={`/moje-ogloszenia/dopasowania?report=${report.id}`}
+                aria-label={`Dopasowania dla zgłoszenia „${report.title}”`}>
+                <ScanSearch size={14} aria-hidden="true" /> Dopasowania
+              </Link>
+              <button className="report-card__select" type="button" onClick={() => setAction('resolve')}
+                aria-label={`Zakończ zgłoszenie: ${report.title}`}>Zakończ zgłoszenie</button>
+            </>
+          )}
           <button className="report-card__select report-actions__delete" type="button" onClick={() => setAction('delete')}
             aria-label={`Usuń zgłoszenie: ${report.title}`}>Usuń zgłoszenie</button>
         </div>
