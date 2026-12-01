@@ -7,6 +7,7 @@ import { EditReportPage } from './pages/EditReportPage';
 import { ReportDetailsPage } from './pages/ReportDetailsPage';
 import { ReportListPage } from './pages/ReportListPage';
 import { MyReportsPage } from './pages/MyReportsPage';
+import { ReportMatchesPage, ReportMatchesRedirect } from './pages/ReportMatchesPage';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -28,7 +29,11 @@ export default function App() {
       </div>
       <Routes>
         <Route path="/" element={<ReportListPage key="public" />} />
-        <Route path="/moje-ogloszenia" element={<MyReportsPage />} />
+        <Route path="/moje-ogloszenia" element={<MyReportsPage />}>
+          <Route index element={<ReportListPage mine />} />
+          <Route path="dopasowania" element={<ReportMatchesPage />} />
+          <Route path=":id/dopasowania" element={<ReportMatchesRedirect />} />
+        </Route>
         <Route path="/ogloszenia/nowe" element={<CreateReportPage />} />
         <Route path="/ogloszenia/:id" element={<ReportDetailsPage />} />
         <Route path="/ogloszenia/:id/edytuj" element={<EditReportPage />} />

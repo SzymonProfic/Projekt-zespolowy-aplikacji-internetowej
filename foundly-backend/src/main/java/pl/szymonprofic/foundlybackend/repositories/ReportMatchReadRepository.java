@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 import pl.szymonprofic.foundlybackend.dto.PageResponse;
 import pl.szymonprofic.foundlybackend.dto.ReportMatchResponse;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.UUID;
@@ -15,6 +16,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ReportMatchReadRepository {
     private final NamedParameterJdbcTemplate jdbc;
+
+    private static final String DISPLAY_SCORE = "round(CAST(m.final_score AS numeric), 2)";
 
     // The same predicate is used for the page and its total count.
     private static final String CURRENT_MATCHES = """
@@ -41,21 +44,27 @@ public class ReportMatchReadRepository {
             """;
 
     public PageResponse<ReportMatchResponse> findCurrent(UUID reportId, String inputHash, String preprocessingVersion,
-                                                        String rankingVersion, double minSemanticScore, int page, int size) {
+                                                        String rankingVersion, double minSemanticScore, int page, int size,
+                                                        BigDecimal scoreAbove) {
         var parameters = new MapSqlParameterSource().addValue("reportId", reportId).addValue("inputHash", inputHash)
                 .addValue("preprocessingVersion", preprocessingVersion).addValue("rankingVersion", rankingVersion)
                 .addValue("minSemanticScore", minSemanticScore).addValue("size", size).addValue("offset", (long) page * size);
-        long total = jdbc.queryForObject("SELECT count(*) " + CURRENT_MATCHES, parameters, Long.class);
+        String matchingReports = CURRENT_MATCHES;
+        if (scoreAbove != null) {
+            matchingReports += " AND " + DISPLAY_SCORE + " > :scoreAbove";
+            parameters.addValue("scoreAbove", scoreAbove);
+        }
+        long total = jdbc.queryForObject("SELECT count(*) " + matchingReports, parameters, Long.class);
         var content = jdbc.query("""
-                SELECT m.id, m.status, m.final_score, m.semantic_score, m.location_score, m.date_score,
+                SELECT m.id, m.status, %s AS final_score, m.semantic_score, m.location_score, m.date_score,
                     m.category_score, m.evidence_coverage, m.distance_meters, m.days_after_loss, m.created_at, m.updated_at,
                     r.id AS report_id, r.title, r.type, c.code AS category_code, c.name AS category_name,
                     r.location_label, r.event_date, r.color
-                """ + CURRENT_MATCHES + " ORDER BY m.final_score DESC, m.id LIMIT :size OFFSET :offset", parameters,
+                """.formatted(DISPLAY_SCORE) + matchingReports + " ORDER BY m.final_score DESC, m.id LIMIT :size OFFSET :offset", parameters,
                 (row, index) -> {
                     Double distance = row.getObject("distance_meters", Double.class);
                     return new ReportMatchResponse(row.getObject("id", UUID.class), row.getString("status"),
-                            rounded(row.getDouble("final_score")), new ReportMatchResponse.Scores(
+                            row.getDouble("final_score"), new ReportMatchResponse.Scores(
                             rounded(row.getDouble("semantic_score")), rounded(row.getObject("location_score", Double.class)),
                             rounded(row.getObject("date_score", Double.class)), rounded(row.getObject("category_score", Double.class)),
                             rounded(row.getDouble("evidence_coverage"))), distance == null ? null : Math.round(distance),

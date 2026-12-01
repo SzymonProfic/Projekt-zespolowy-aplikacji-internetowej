@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createReport, deleteReport, getCategories, getMyReports, getReportById, getReports, resolveReport, updateReport, type ReportFilters } from './reports';
+import { createReport, deleteReport, getCategories, getMyReports, getReportById, getReportMatches, getReports, resolveReport, updateReport, type ReportFilters } from './reports';
 
 vi.mock('./auth', () => ({ getAccessToken: vi.fn() }));
 import { getAccessToken } from './auth';
@@ -78,6 +78,26 @@ it('zwraca błąd wygasłej sesji bez zastępowania moich ogłoszeń publicznymi
   await expect(getMyReports(filters, 0)).rejects.toMatchObject({ status: 401 });
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(new URL(fetchMock.mock.calls[0][0]).pathname).toBe('/api/reports/mine');
+});
+
+it('pobiera stronę dopasowań wskazanego zgłoszenia z tokenem i sygnałem anulowania', async () => {
+  const fetchMock = mockReports();
+  const controller = new AbortController();
+  await getReportMatches('report/1', 2, controller.signal);
+  const [url, options] = fetchMock.mock.calls[0];
+  const endpoint = new URL(url);
+  expect(endpoint.pathname).toBe('/api/reports/report%2F1/matches');
+  expect(Object.fromEntries(endpoint.searchParams)).toEqual({ page: '2', size: '10', scoreAbove: '0.8' });
+  expect(options.headers.get('Authorization')).toBe('Bearer access-token');
+  expect(options.signal).toBe(controller.signal);
+  expect(options.cache).toBe('no-store');
+});
+
+it('bez tokenu nie wysyła żądania o dopasowania', async () => {
+  const fetchMock = mockReports();
+  vi.mocked(getAccessToken).mockResolvedValue(null);
+  await expect(getReportMatches('report-1', 0)).rejects.toMatchObject({ status: 401 });
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 it('kończy zgłoszenie przez PATCH z wersją i tokenem oraz zwraca aktualny status', async () => {

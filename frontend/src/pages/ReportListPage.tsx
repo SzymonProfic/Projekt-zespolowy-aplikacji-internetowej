@@ -6,17 +6,16 @@ import { ReportCard } from '../components/ReportCard/ReportCard';
 import { ReportActions } from '../components/ReportActions/ReportActions';
 import { LocationMap } from '../components/LocationMap/LocationMap';
 import { CitySearch } from '../components/CitySearch/CitySearch';
-import { getCategories, getMyReports, getReports, type ReportFilters } from '../services/reports';
+import { defaultReportFilters, getCategories, getMyReports, getReports, type ReportFilters } from '../services/reports';
 import { login } from '../services/auth';
 import type { Category, ReportDetails } from '../types/report';
 
-const emptyFilters: ReportFilters = { type: '', status: 'ACTIVE', categoryCode: '', centerLabel: '', center: null, radiusKm: 5 };
 const searchDebounceMs = 500;
 const radiusFormatter = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 1 });
 type CategoryLoadState = 'loading' | 'ready' | 'error';
 
 export function ReportListPage({ mine = false }: { mine?: boolean }) {
-  const defaultFilters: ReportFilters = mine ? { ...emptyFilters, status: 'ALL' } : emptyFilters;
+  const defaultFilters: ReportFilters = mine ? { ...defaultReportFilters, status: 'ALL' } : defaultReportFilters;
   const [filters, setFilters] = useState<ReportFilters>(defaultFilters);
   const [appliedFilters, setAppliedFilters] = useState<ReportFilters>(defaultFilters);
   const [query, setQuery] = useState('');

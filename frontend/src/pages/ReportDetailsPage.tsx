@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Pencil, ShieldCheck } from 'lucide-react';
+import { Pencil, ScanSearch, ShieldCheck } from 'lucide-react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { ReportLoadMessage, ReportPage } from '../components/ReportPage/ReportPage';
 import { LocationMap } from '../components/LocationMap/LocationMap';
@@ -50,11 +50,16 @@ export function ReportDetailsPage() {
             <ShieldCheck size={21} aria-hidden="true" />
             Dla bezpieczeństwa poproś o opis cech szczególnych. Ogłoszenie nie potwierdza własności.
           </p>
-          {signedIn && canEditReport(state.report) && (
+          {signedIn && state.report.owner && state.report.status === 'ACTIVE' && (
             <div className="report-details__actions">
-              <Link className="report-action" to={`/ogloszenia/${state.report.id}/edytuj`}>
-                <Pencil size={16} aria-hidden="true" /> Edytuj zgłoszenie
+              <Link className="report-action" to={`/moje-ogloszenia/dopasowania?report=${state.report.id}`}>
+                <ScanSearch size={16} aria-hidden="true" /> Dopasowania
               </Link>
+              {canEditReport(state.report) && (
+                <Link className="report-action" to={`/ogloszenia/${state.report.id}/edytuj`}>
+                  <Pencil size={16} aria-hidden="true" /> Edytuj zgłoszenie
+                </Link>
+              )}
             </div>
           )}
         </article>

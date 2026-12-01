@@ -31,15 +31,15 @@ def literal(value):
     return "'" + value.replace("'", "''") + "'"
 
 
-def load_fixture():
-    reports = json.loads(FIXTURE.read_text())["reports"]
+def load_fixture(fixture=FIXTURE):
+    reports = json.loads(fixture.read_text())["reports"]
     assert len({r["id"] for r in reports}) == len(reports), "Duplicate IDs"
     assert len({r["key"] for r in reports}) == len(reports), "Duplicate keys"
     for row in reports:
         uuid.UUID(row["id"])
         assert row["type"] in {"LOST", "FOUND"}
         assert row["status"] in {"ACTIVE", "RESOLVED"}
-        assert row["owner"] in {"demo", "test"}
+        assert 1 <= len(row["owner"].strip()) <= 100
         assert 3 <= len(row["title"].strip()) <= 150
         assert 10 <= len(row["description"].strip()) <= 5000
         assert dt.date.fromisoformat(row["event_date"]) <= dt.date.today()
@@ -84,7 +84,7 @@ def local_preflight(reports):
         "GROUP BY display_name) t;"))
     counts = {r["display_name"]: r["n"] for r in accounts}
     if any(counts.get(owner) != 1 for owner in required):
-        raise RuntimeError("Exactly one existing local profile for demo and test is required")
+        raise RuntimeError("Exactly one existing local profile per fixture owner is required")
     categories = set(json.loads(sql("SELECT json_agg(code) FROM category WHERE active;")))
     if not {r["category"] for r in reports} <= categories:
         raise RuntimeError("Missing active categories")
@@ -173,7 +173,10 @@ SELECT json_build_object('reports', (SELECT count(*) FROM report),
     print(f"Backup retained: {backup}", flush=True)
 
 
-def evaluate(reports, output_dir, split="tuning"):
+def evaluate(reports, output_dir, split="tuning", fixture=FIXTURE):
+    selected_reports = [r for r in reports if r.get("split", "tuning") == split]
+    if {r["type"] for r in selected_reports} != {"LOST", "FOUND"}:
+        raise RuntimeError(f"Split {split} must contain both LOST and FOUND reports")
     local_preflight(reports)
     jobs = json.loads(sql("SELECT coalesce(json_agg(t), '[]') FROM "
         "(SELECT status, count(*) AS n FROM matching_job GROUP BY status) t;"))
@@ -184,7 +187,6 @@ def evaluate(reports, output_dir, split="tuning"):
     expected_jobs = sum(r["status"] == "ACTIVE" for r in reports)
     if jobs != [{"status": "COMPLETED", "n": expected_jobs}]:
         raise RuntimeError("Wait for all active fixture jobs to complete before evaluation")
-    selected_reports = [r for r in reports if r.get("split", "tuning") == split]
     ids = ",".join(literal(r["id"]) + "::uuid" for r in selected_reports)
     rows = json.loads(sql(f"""
 SELECT coalesce(json_agg(t), '[]') FROM (
@@ -193,7 +195,8 @@ SELECT coalesce(json_agg(t), '[]') FROM (
     THEN 1 - (le.embedding <=> fe.embedding) END AS raw_cosine,
   ST_Distance(l.location_point, f.location_point) AS distance_meters,
   f.event_date-l.event_date AS days_after_loss,
-  m.status, m.semantic_score, m.final_score, m.location_score, m.date_score,
+  m.status, m.semantic_score, m.final_score, round(CAST(m.final_score AS numeric), 2) AS displayed_score,
+  m.location_score, m.date_score,
   m.category_score, m.evidence_coverage
  FROM report l CROSS JOIN report f
  LEFT JOIN report_embedding le ON le.report_id=l.id
@@ -225,22 +228,29 @@ SELECT json_build_object(
             raise RuntimeError("An excluded pair was stored: " + row["found_key"])
     lines = ["# Ocena danych testowych", "", f"Wygenerowano: {dt.datetime.now(dt.timezone.utc).isoformat()}",
              "", f"Podzbiór: **{split}**. Obie strony ocenianej pary należą do tego podzbioru.",
-             "", f"SHA-256 fixtures.json: `{hashlib.sha256(FIXTURE.read_bytes()).hexdigest()}`",
+             "", f"SHA-256 {fixture.name}: `{hashlib.sha256(fixture.read_bytes()).hexdigest()}`",
              "", "Metadane zapisanych wyników:", "", "```json", json.dumps(metadata, indent=2), "```",
              "", "Wyniki dotyczą syntetycznych scenariuszy, nie jakości na rzeczywistych ogłoszeniach.",
              "UNCERTAIN i EXCLUDED nie są liczone jako negatywne przykłady.",
-             "Próg poniżej jest tylko symulacją na zapisanych parach, bez zmiany konfiguracji aplikacji.",
+             "Wiersze liczbowe symulują progi na zapisanych parach. Ostatni wiersz odpowiada widokowi Dopasowania.",
              "Brak zapisanej pary nie daje jej wyniku końcowego; surowy cosine jest w pairs.csv.", "",
              "| Próg finalScore | Poprawne sugestie | Błędne sugestie | Precision | Recall poprawnych par |",
              "|---|---:|---:|---:|---:|"]
     positives = sum(r["expected"] == "MATCH" for r in rows)
-    for threshold in [0, 0.7, 0.75, 0.8, 0.85, 0.9]:
-        selected = [r for r in rows if r["status"] in {"PROPOSED", "CONFIRMED"}
-                    and r["final_score"] >= threshold and r["expected"] in {"MATCH", "NO_MATCH"}]
+    scored = [r for r in rows if r["status"] in {"PROPOSED", "CONFIRMED"}
+              and r["expected"] in {"MATCH", "NO_MATCH"}]
+
+    def metric_line(label, selected):
         tp = sum(r["expected"] == "MATCH" for r in selected)
         fp = len(selected) - tp
         precision = f"{tp / len(selected):.1%}" if selected else "—"
-        lines.append(f"| {threshold:.2f} | {tp} | {fp} | {precision} | {tp / positives:.1%} |")
+        recall = f"{tp / positives:.1%}" if positives else "—"
+        return f"| {label} | {tp} | {fp} | {precision} | {recall} |"
+
+    for threshold in [0, 0.7, 0.75, 0.8, 0.85, 0.9]:
+        lines.append(metric_line(f"{threshold:.2f}", [r for r in scored if r["final_score"] >= threshold]))
+    lines.append(metric_line("Widok Dopasowania (>0,80 po zaokrągleniu)",
+                             [r for r in scored if r["displayed_score"] > 0.8]))
     lines += ["", "## Ranking dla LOST", "",
               "| Ogłoszenie | Top 1 | Pierwszy poprawny wynik | Poprawne w top 3 |",
               "|---|---|---:|---:|"]
@@ -265,10 +275,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["validate", "seed", "append", "evaluate"])
     parser.add_argument("--apply", action="store_true", help="Authorize writing fixture reports")
+    parser.add_argument("--fixture", type=Path, default=FIXTURE, help="Use a different labelled dataset")
     parser.add_argument("--split", choices=["tuning", "validation"], default="tuning")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
-    reports = load_fixture()
+    reports = load_fixture(args.fixture)
     labels = collections.Counter(expected(l, f)[0] for l in reports if l["type"] == "LOST"
                                  for f in reports if f["type"] == "FOUND")
     print(f"Fixture: {len(reports)} reports; expected pairs: {dict(labels)}", flush=True)
@@ -278,8 +289,11 @@ def main():
             parser.error("Writes require --apply; seed replaces ALL reports, append only adds missing IDs")
         seed(reports, append=args.command == "append")
     elif args.command == "evaluate":
-        output = args.output or Path("/tmp/foundly-matching-evaluation-v2") / args.split
-        evaluate(reports, output.resolve(), args.split)
+        default_output = Path("/tmp/foundly-matching-evaluation-v2")
+        if args.fixture.resolve() != FIXTURE:
+            default_output = Path(tempfile.gettempdir()) / f"foundly-matching-evaluation-{args.fixture.stem}"
+        output = args.output or default_output / args.split
+        evaluate(reports, output.resolve(), args.split, args.fixture)
 
 
 if __name__ == "__main__":
