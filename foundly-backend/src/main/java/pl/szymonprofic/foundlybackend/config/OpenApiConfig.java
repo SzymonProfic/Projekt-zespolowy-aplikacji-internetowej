@@ -14,7 +14,10 @@ public class OpenApiConfig {
     OpenAPI foundlyOpenApi(@Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuer) {
         String oidc = issuer.replaceAll("/+$", "") + "/protocol/openid-connect";
         return new OpenAPI().info(new Info().title("Foundly REST API").version("v1")
-                .description("Zgłoszenia zagubienia i znalezienia. Chronione operacje wymagają access tokenu Keycloak."))
+                .description("API aplikacji Foundly do wyszukiwania i zarządzania zgłoszeniami zagubionych "
+                        + "oraz znalezionych przedmiotów. Odczyt listy, szczegółów i kategorii jest publiczny. "
+                        + "Pozostałe operacje wymagają access tokenu użytkownika Keycloak. Błędy HTTP są zwracane "
+                        + "w formacie application/problem+json z polami type, title, status i detail."))
                 .components(new Components().addSecuritySchemes("keycloak", new SecurityScheme()
                         .type(SecurityScheme.Type.OAUTH2)
                         .description("Logowanie użytkownika Keycloak przez Authorization Code z PKCE S256")
