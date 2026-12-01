@@ -991,6 +991,12 @@ class ReportApiTests {
     @Test
     void openApiAndSwaggerArePublic() throws Exception {
         mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.info.title").value("Foundly REST API"))
+                .andExpect(jsonPath("$.paths['/api/reports'].get.summary").value("Pobierz listę zgłoszeń"))
+                .andExpect(jsonPath("$.paths['/api/reports'].get.responses['400'].description")
+                        .value("Niepoprawne filtry lub parametry stronicowania"))
+                .andExpect(jsonPath("$.paths['/api/reports'].post.summary").value("Utwórz zgłoszenie"))
+                .andExpect(jsonPath("$.paths['/api/reports/{id}'].get.summary").value("Pobierz szczegóły zgłoszenia"))
                 .andExpect(jsonPath("$.paths['/api/reports'].post").exists())
                 .andExpect(jsonPath("$.paths['/api/reports/{id}/matches'].get").exists())
                 .andExpect(jsonPath("$.components.securitySchemes.keycloak.type").value("oauth2"))
