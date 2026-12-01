@@ -58,13 +58,13 @@ export function ReportCard({ report, detailsTo, actions }: ReportCardProps) {
       </div>
 
       <div className="report-card__body">
-        <h2 className="report-card__title" id={titleId}>{report.title}</h2>
+        <h2 className="report-card__title" id={titleId} title={report.title}>{report.title}</h2>
         <p className="report-card__description">{report.description}</p>
 
         <div className="report-card__meta">
-          <span>
+          <span title={report.location}>
             <MapPin size={14} aria-hidden="true" />
-            {report.location}
+            <span className="report-card__location-text">{report.location}</span>
           </span>
           <span>
             <CalendarDays size={14} aria-hidden="true" />

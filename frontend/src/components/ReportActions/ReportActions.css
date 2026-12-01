@@ -1,4 +1,6 @@
 .report-actions {
+  /* Reserve two button rows for both active and resolved reports. */
+  min-height: 95px;
   margin-top: 12px;
   padding-top: 14px;
   border-top: 1px solid #eff1eb;
@@ -7,7 +9,7 @@
   line-height: 1.6;
 }
 
-.report-actions p { margin: 0 0 12px; }
+.report-actions p { margin: 0 0 12px; overflow-wrap: anywhere; }
 .report-actions__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .report-actions__matches { background: #edf5ee; font-weight: 650; }
 .report-actions__matches:hover { background: #e2efe5; }

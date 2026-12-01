@@ -99,9 +99,8 @@
 }
 
 .report-card__meta {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   margin-top: 18px;
   margin-bottom: 16px;
@@ -120,11 +119,19 @@
 
 .report-card__meta svg { flex-shrink: 0; margin-top: 1px; }
 
+.report-card__location-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.report-card__meta time { white-space: nowrap; }
+
 .report-card__footer {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
   min-height: 49px;
   margin-top: auto;
