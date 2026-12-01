@@ -1,6 +1,6 @@
 import { ApiError } from '../services/apiClient';
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ReportCard } from '../components/ReportCard/ReportCard';
 import { ReportActions } from '../components/ReportActions/ReportActions';
@@ -11,6 +11,7 @@ import { login } from '../services/auth';
 import type { Category, ReportDetails } from '../types/report';
 
 const emptyFilters: ReportFilters = { type: '', status: 'ACTIVE', categoryCode: '', centerLabel: '', center: null, radiusKm: 5 };
+const searchDebounceMs = 500;
 const radiusFormatter = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 1 });
 type CategoryLoadState = 'loading' | 'ready' | 'error';
 
@@ -18,6 +19,7 @@ export function ReportListPage({ mine = false }: { mine?: boolean }) {
   const defaultFilters: ReportFilters = mine ? { ...emptyFilters, status: 'ALL' } : emptyFilters;
   const [filters, setFilters] = useState<ReportFilters>(defaultFilters);
   const [appliedFilters, setAppliedFilters] = useState<ReportFilters>(defaultFilters);
+  const [query, setQuery] = useState('');
   const [locationQuery, setLocationQuery] = useState('');
   const [locationError, setLocationError] = useState('');
   const [mapOpen, setMapOpen] = useState(false);
@@ -33,6 +35,7 @@ export function ReportListPage({ mine = false }: { mine?: boolean }) {
   const [unauthorized, setUnauthorized] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [statusMessage, setStatusMessage] = useState('');
+  const appliedQuery = appliedFilters.q ?? '';
 
   useEffect(() => {
     const controller = new AbortController();
@@ -48,6 +51,17 @@ export function ReportListPage({ mine = false }: { mine?: boolean }) {
       });
     return () => controller.abort();
   }, [categoryAttempt]);
+
+  useEffect(() => {
+    const nextQuery = query.trim();
+    if (nextQuery === appliedQuery) return;
+
+    const timeout = window.setTimeout(() => {
+      setPage(0);
+      setAppliedFilters((current) => ({ ...current, q: nextQuery }));
+    }, searchDebounceMs);
+    return () => window.clearTimeout(timeout);
+  }, [query, appliedQuery]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -85,6 +99,15 @@ export function ReportListPage({ mine = false }: { mine?: boolean }) {
     setFilters((current) => ({ ...current, [key]: value }));
   }
 
+  function submitSearch(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nextQuery = query.trim();
+    if (nextQuery === appliedQuery) return;
+
+    setPage(0);
+    setAppliedFilters((current) => ({ ...current, q: nextQuery }));
+  }
+
   function applyFilters(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (locationQuery.trim() && !filters.center) {
@@ -94,11 +117,12 @@ export function ReportListPage({ mine = false }: { mine?: boolean }) {
     setLocationError('');
     setError('');
     setPage(0);
-    setAppliedFilters({ ...filters });
+    setAppliedFilters({ ...filters, q: query.trim() });
   }
 
   function clearFilters() {
     setFilters(defaultFilters);
+    setQuery('');
     setLocationQuery('');
     setLocationError('');
     setPage(0);
@@ -117,6 +141,17 @@ export function ReportListPage({ mine = false }: { mine?: boolean }) {
           <Plus size={17} aria-hidden="true" /> Dodaj zgłoszenie
         </Link>
       </header>
+
+      <form className="report-search" role="search" onSubmit={submitSearch}>
+        <label className="filter-field">
+          <span>Szukaj ogłoszeń</span>
+          <span className="report-search__input">
+            <Search size={18} aria-hidden="true" />
+            <input type="search" name="q" maxLength={200} value={query}
+              placeholder="Wpisz fragment tytułu lub opisu" onChange={(event) => setQuery(event.target.value)} />
+          </span>
+        </label>
+      </form>
 
       <form className="filters" onSubmit={applyFilters}>
         <details className="filters__details" open>

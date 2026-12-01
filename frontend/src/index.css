@@ -38,6 +38,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible
 .filter-field { display: grid; align-content: start; min-width: 0; gap: 7px; color: #40544e; font-size: 12px; font-weight: 600; }
 .filter-field input, .filter-field select { width: 100%; min-width: 0; height: 42px; padding: 9px 11px; border: 1px solid #dce3da; border-radius: 7px; background: #fff; color: #253c39; font-size: 13px; font-weight: 400; }
 .filter-field input::placeholder { color: #9aa59b; }
+.report-search { margin-bottom: 14px; }
+.report-search__input { position: relative; }
+.report-search__input > svg { position: absolute; top: 50%; left: 13px; transform: translateY(-50%); color: #176f60; pointer-events: none; }
+.report-search__input > input { height: 46px; padding-left: 40px; font-size: 15px; }
 .filters__actions { justify-content: flex-end; margin-top: 12px; }
 .filters__actions > span { color: #718078; font-size: 12px; }
 .filters__submit { min-height: 40px; padding: 9px 16px; border: 0; border-radius: 7px; background: #176f60; color: #fff; font-size: 13px; font-weight: 650; cursor: pointer; }

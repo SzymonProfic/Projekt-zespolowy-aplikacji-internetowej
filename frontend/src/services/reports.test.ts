@@ -18,22 +18,22 @@ function mockReports() {
   return fetchMock;
 }
 
-it('wysyła środek i promień w metrach wraz z pozostałymi filtrami i stroną', async () => {
+it('wysyła tekst, środek i promień w metrach wraz z pozostałymi filtrami i stroną', async () => {
   const fetchMock = mockReports();
-  await getReports({ ...filters, center: { latitude: 50.061, longitude: 19.937 }, radiusKm: 0.5 }, 2);
+  await getReports({ ...filters, q: '  Żółte klucze 50% & etui  ', center: { latitude: 50.061, longitude: 19.937 }, radiusKm: 0.5 }, 2);
   const params = new URL(fetchMock.mock.calls[0][0]).searchParams;
   expect(Object.fromEntries(params)).toEqual({
-    page: '2', size: '12', status: 'ACTIVE', type: 'lost', categoryCode: 'KEYS',
+    page: '2', size: '12', status: 'ACTIVE', q: 'Żółte klucze 50% & etui', type: 'lost', categoryCode: 'KEYS',
     latitude: '50.061', longitude: '19.937', radiusMeters: '500',
   });
   expect(params.has('location')).toBe(false);
 });
 
-it('bez środka nie wysyła częściowego filtra przestrzennego, niezależnie od promienia', async () => {
+it('pomija pustą frazę i nie wysyła częściowego filtra przestrzennego', async () => {
   const fetchMock = mockReports();
-  await getReports({ ...filters, radiusKm: 100 }, 0);
+  await getReports({ ...filters, q: '   ', radiusKm: 100 }, 0);
   const params = new URL(fetchMock.mock.calls[0][0]).searchParams;
-  for (const key of ['latitude', 'longitude', 'radiusMeters']) expect(params.has(key)).toBe(false);
+  for (const key of ['q', 'latitude', 'longitude', 'radiusMeters']) expect(params.has(key)).toBe(false);
 });
 
 it('po usunięciu obszaru pomija współrzędne również na kolejnych stronach', async () => {
@@ -53,11 +53,12 @@ it('po usunięciu obszaru pomija współrzędne również na kolejnych stronach'
 it('pobiera moje ogłoszenia z chronionego endpointu z tokenem, filtrami i stronicowaniem', async () => {
   const fetchMock = mockReports();
   const controller = new AbortController();
-  await getMyReports({ ...filters, status: 'ALL' }, 1, controller.signal);
+  await getMyReports({ ...filters, status: 'ALL', q: 'klucze' }, 1, controller.signal);
   const [url, options] = fetchMock.mock.calls[0];
   expect(new URL(url).pathname).toBe('/api/reports/mine');
   expect(new URL(url).searchParams.get('status')).toBe('ALL');
   expect(new URL(url).searchParams.get('page')).toBe('1');
+  expect(new URL(url).searchParams.get('q')).toBe('klucze');
   expect(new URL(url).searchParams.has('authorId')).toBe(false);
   expect(options.headers.get('Authorization')).toBe('Bearer access-token');
   expect(options.signal).toBe(controller.signal);

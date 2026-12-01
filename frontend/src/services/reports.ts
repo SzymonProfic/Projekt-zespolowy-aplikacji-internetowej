@@ -30,6 +30,7 @@ export function deleteReport(id: string, version: number, signal?: AbortSignal) 
 }
 
 export interface ReportFilters {
+  q?: string;
   type: '' | 'lost' | 'found';
   status: 'ACTIVE' | 'RESOLVED' | 'ALL';
   categoryCode: string;
@@ -52,6 +53,8 @@ export function getCategories(signal?: AbortSignal) {
 
 function reportSearchParams(filters: ReportFilters, page: number) {
   const params = new URLSearchParams({ page: String(page), size: '12', status: filters.status });
+  const query = filters.q?.trim();
+  if (query) params.set('q', query);
   if (filters.type) params.set('type', filters.type);
   if (filters.categoryCode) params.set('categoryCode', filters.categoryCode);
   if (filters.center) {
