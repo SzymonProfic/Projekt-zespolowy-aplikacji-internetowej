@@ -277,11 +277,23 @@ Kalkulator obsługuje brak lokalizacji i daty, ale obecny kontrakt zapisu zgłos
 nadal wymaga tych pól; obsługa danych nieznanych i przedziałów wymaga rozszerzenia
 schematu oraz formularzy.
 
-Wynik `RankedMatch` ma kanoniczne `lostReportId` i `foundReportId`, wersje obu
-zgłoszeń, hashe wejścia i czasy wygenerowania obu embeddingów, identyfikację
-modelu i rankingu, odległość, odstęp dni oraz składowe
-`scores`. Wagi, skale i próg są wartościami startowymi, bez kalibracji na oznaczonym
-zbiorze par. `finalScore` jest rankingiem, a nie prawdopodobieństwem własności.
+Wynik `RankedMatch` zawiera identyfikatory i wersje obu zgłoszeń, dane użyte do
+wyliczenia dopasowania, wynik każdego sygnału oraz informacje o modelu i wersji
+rankingu. `finalScore` służy do porządkowania wyników; nie jest prawdopodobieństwem,
+że para zgłoszeń jest poprawna.
+
+#### Porównanie wag
+
+Porównano obecne wagi `0.60 / 0.20 / 0.10 / 0.10` (semantyka, lokalizacja, data,
+kategoria) z wariantem `0.60 / 0.15 / 0.20 / 0.05` na 45 ogłoszeniach projektu.
+Oba warianty umieściły poprawne dopasowanie na pierwszym miejscu dla wszystkich
+12 ocenionych zgłoszeń. Przy progu `0.80` wariant proponowany zwrócił tyle samo
+poprawnych par, ale 22 błędne sugestie zamiast 16. Przy progu `0.85` stracił
+jedną poprawną parę; przy `0.90` oba warianty zwróciły ten sam zestaw.
+
+Na podstawie tego porównania pozostawiono obecne wagi. Wynik dotyczy badanego
+zestawu i sam w sobie nie dowodzi, że te wartości będą najlepsze dla wszystkich
+zgłoszeń.
 
 ### Wyszukiwanie i testy
 
