@@ -36,7 +36,9 @@ import java.util.*;
 
 import static org.assertj.core.api.Assertions.*;
 
-@SpringBootTest(properties = {"foundly.matching.enabled=false", "foundly.matching.ranking.min-semantic-score=0.5"})
+@SpringBootTest(properties = {"foundly.matching.enabled=false", "foundly.matching.ranking.min-semantic-score=0.5",
+        "foundly.notifications.enabled=true", "foundly.notifications.min-score=0.90",
+        "foundly.notifications.poll-interval=1d"})
 @Testcontainers(disabledWithoutDocker = true)
 class MatchingRankingIntegrationTests {
     @Container
@@ -71,11 +73,46 @@ class MatchingRankingIntegrationTests {
 
     @BeforeEach
     void seedAuthors() {
+        jdbc.update("DELETE FROM outbox_events");
         jdbc.update("DELETE FROM report");
         jdbc.update("DELETE FROM app_user");
         sequence = 0;
         alice = author("alice");
         bob = author("bob");
+    }
+
+    @Test
+    void queuesOneEmailPerVerifiedAuthorForANewMatchAndRollsBackTogether() {
+        jdbc.update("UPDATE app_user SET email = display_name || '@example.test', email_verified = true");
+        var evaluation = pair();
+        new TransactionTemplate(transactionManager).executeWithoutResult(transaction -> {
+            assertThat(matchService.saveIfCurrent(evaluation)).isEqualTo(SaveOutcome.SAVED);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events", Integer.class)).isEqualTo(2);
+            transaction.setRollbackOnly();
+        });
+        assertThat(matches.findByPair(evaluation.lostReportId(), evaluation.foundReportId())).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM outbox_events", Integer.class)).isZero();
+
+        assertThat(matchService.saveIfCurrent(evaluation)).isEqualTo(SaveOutcome.SAVED);
+        assertThat(matchService.saveIfCurrent(ranking.rank(evaluation.foundReportId(), 10).getFirst()))
+                .isEqualTo(SaveOutcome.UNCHANGED);
+        assertThat(jdbc.queryForList("""
+                SELECT payload ->> 'recipientEmail' FROM outbox_events
+                WHERE payload ->> 'eventId' = event_id::text AND payload ->> 'matchId' = match_id::text
+                """, String.class)).containsExactlyInAnyOrder("alice@example.test", "bob@example.test");
+    }
+
+    @Test
+    void skipsUnverifiedRecipientsAndMatchesBelowTheNotificationThreshold() {
+        jdbc.update("UPDATE app_user SET email = display_name || '@example.test', email_verified = (id = ?)", alice);
+        var evaluation = pair();
+        assertThat(matchService.saveIfCurrent(evaluation)).isEqualTo(SaveOutcome.SAVED);
+        UUID weakMatch = report(ReportType.FOUND, bob, "KEYS", 19.937, DATE, 0.6);
+        var weak = ranking.rank(weakMatch, 10).getFirst();
+        assertThat(weak.scores().finalScore()).isLessThan(0.90);
+        assertThat(matchService.saveIfCurrent(weak)).isEqualTo(SaveOutcome.SAVED);
+        assertThat(jdbc.queryForList("SELECT payload ->> 'recipientEmail' FROM outbox_events", String.class))
+                .containsExactly("alice@example.test");
     }
 
     @Test

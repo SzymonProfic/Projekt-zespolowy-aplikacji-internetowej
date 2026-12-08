@@ -69,9 +69,9 @@ public class ReportMatchRepository {
                 row.getTimestamp("updated_at").toInstant(), row.getLong("version")), lostId, foundId).stream().findFirst();
     }
 
-    public boolean upsert(RankedMatch match, Instant now) {
+    public Optional<UUID> upsert(RankedMatch match, Instant now) {
         var scores = match.scores();
-        return jdbc.update("""
+        return jdbc.query("""
                 INSERT INTO report_match AS stored
                     (id, lost_report_id, found_report_id, lost_report_version, found_report_version,
                      lost_input_hash, found_input_hash, lost_embedding_updated_at, found_embedding_updated_at,
@@ -103,11 +103,13 @@ public class ReportMatchRepository {
                      EXCLUDED.model_revision, EXCLUDED.preprocessing_version, EXCLUDED.ranking_version,
                      EXCLUDED.semantic_score, EXCLUDED.location_score, EXCLUDED.date_score, EXCLUDED.category_score,
                      EXCLUDED.final_score, EXCLUDED.evidence_coverage, EXCLUDED.distance_meters, EXCLUDED.days_after_loss, 'PROPOSED')
-                """, UUID.randomUUID(), match.lostReportId(), match.foundReportId(), match.lostReportVersion(), match.foundReportVersion(),
+                RETURNING id
+                """, (row, index) -> row.getObject("id", UUID.class),
+                UUID.randomUUID(), match.lostReportId(), match.foundReportId(), match.lostReportVersion(), match.foundReportVersion(),
                 match.lostInputHash(), match.foundInputHash(), Timestamp.from(match.lostEmbeddingUpdatedAt()), Timestamp.from(match.foundEmbeddingUpdatedAt()),
                 match.modelId(), match.modelRevision(), match.preprocessingVersion(), match.rankingVersion(),
                 scores.semantic(), scores.location(), scores.date(), scores.category(), scores.finalScore(), scores.evidenceCoverage(),
-                match.distanceMeters(), match.daysAfterLoss(), Timestamp.from(now), Timestamp.from(now)) == 1;
+                match.distanceMeters(), match.daysAfterLoss(), Timestamp.from(now), Timestamp.from(now)).stream().findFirst();
     }
 
     public int expireForReport(UUID reportId, Instant now) {

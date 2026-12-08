@@ -34,6 +34,7 @@ public class ReportMatchService {
     private final ReportMatchReadRepository matchReads;
     private final CurrentUserService users;
     private final EmbeddingTextBuilder textBuilder;
+    private final MatchNotificationOutbox notificationOutbox;
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PageResponse<ReportMatchResponse> list(UUID reportId, Jwt jwt, int page, int size, BigDecimal scoreAbove) {
@@ -78,7 +79,11 @@ public class ReportMatchService {
         var stored = matches.findByPairForUpdate(lost.id(), found.id());
         if (stored.isPresent() && (stored.get().status() == ReportMatchStatus.REJECTED
                 || stored.get().status() == ReportMatchStatus.CONFIRMED)) return SaveOutcome.PROTECTED;
-        return matches.upsert(match, clock.instant()) ? SaveOutcome.SAVED : SaveOutcome.UNCHANGED;
+        var now = clock.instant();
+        var saved = matches.upsert(match, now);
+        if (saved.isEmpty()) return SaveOutcome.UNCHANGED;
+        if (stored.isEmpty()) notificationOutbox.enqueue(saved.get(), match, now);
+        return SaveOutcome.SAVED;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
