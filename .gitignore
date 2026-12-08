@@ -6,6 +6,7 @@
 
 # Wyniki kompilacji i pliki systemowe
 **/target/
+/notification-service/data/
 /out/
 .DS_Store
 __pycache__/

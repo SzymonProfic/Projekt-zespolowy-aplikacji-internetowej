@@ -84,6 +84,26 @@ docker compose ps -a
 docker compose logs -f backend keycloak-init
 ```
 
+### Powiadomienia o dopasowaniach
+
+Z lokalnym backendem i MailHogiem:
+
+```bash
+NOTIFICATIONS_ENABLED=true docker compose --profile app --profile notifications up -d --build
+```
+
+Po zapisie nowej pary LOST–FOUND o wyniku co najmniej `NOTIFICATIONS_MIN_SCORE` obaj autorzy ze zweryfikowanym adresem otrzymają mail testowy. Próg w lokalnej konfiguracji wynosi domyślnie `0.90`.
+
+Odebrane wiadomości zobaczysz w panelu [MailHog](http://127.0.0.1:8025). SMTP działa na `127.0.0.1:1025` dla aplikacji uruchomionych lokalnie i na `mailhog:1025` dla usług w sieci Compose. Oba połączenia działają bez uwierzytelniania i TLS.
+
+Jeśli potrzebujesz tylko testowego SMTP:
+
+```bash
+docker compose up -d mailhog
+```
+
+Kontrakt zdarzenia i obsługę błędów opisuje [notification-service](notification-service/README.md).
+
 ### Frontend
 
 W osobnym terminalu:
@@ -113,7 +133,7 @@ Frontend ma działający Dockerfile, ale nie jest usługą w bieżącym Compose.
 Zatrzymanie usług bez usuwania danych:
 
 ```bash
-docker compose --profile app down
+docker compose --profile app --profile notifications down
 ```
 
 ## Widoki aplikacji
